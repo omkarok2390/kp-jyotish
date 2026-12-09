@@ -1,0 +1,212 @@
+/* Primary colour: kumkum (कुंकू) red. Retrograde marks use blue so they
+   are never confused with the primary red. */
+:root {
+  --bg: #fbf5f2; --card: #ffffff; --text: #2a1614; --muted: #76605b;
+  --line: #efdcd6; --accent: #b3122a; --accent-ink: #ffffff; --hl: #fde6e4;
+  --good: #1d7a4a; --warn: #a35d00; --bad: #b3122a; --retro: #1f5fbf;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1a1211; --card: #251a19; --text: #f6eae7; --muted: #b9a29d;
+    --line: #3d2a28; --accent: #ff6b6b; --accent-ink: #1a1211; --hl: #3a2221;
+    --good: #5fd39a; --warn: #f0b35a; --bad: #ff8a8a; --retro: #8db8ff;
+  }
+}
+/* One bundled font (Noto Sans Devanagari + Noto Sans Latin, OFL) so the app
+   looks and aligns the same on iPhone, Android and desktop. */
+@font-face { font-family: "KP Sans"; font-weight: 400; font-display: swap; src: url(fonts/kp-deva-400.woff) format("woff");
+  unicode-range: U+0900-097F, U+1CD0-1CFF, U+200B-200D, U+20B9, U+25CC, U+A830-A83F, U+A8E0-A8FF; }
+@font-face { font-family: "KP Sans"; font-weight: 700; font-display: swap; src: url(fonts/kp-deva-700.woff) format("woff");
+  unicode-range: U+0900-097F, U+1CD0-1CFF, U+200B-200D, U+20B9, U+25CC, U+A830-A83F, U+A8E0-A8FF; }
+@font-face { font-family: "KP Sans"; font-weight: 400; font-display: swap; src: url(fonts/kp-latin-400.woff) format("woff");
+  unicode-range: U+0000-00FF, U+2010-2027, U+2032-2033, U+2190-2197, U+2212, U+2295, U+2609, U+263D, U+25B8, U+2713, U+2715, U+2B06-2B07; }
+@font-face { font-family: "KP Sans"; font-weight: 700; font-display: swap; src: url(fonts/kp-latin-700.woff) format("woff");
+  unicode-range: U+0000-00FF, U+2010-2027, U+2032-2033, U+2190-2197, U+2212, U+2295, U+2609, U+263D, U+25B8, U+2713, U+2715, U+2B06-2B07; }
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+/* no pinch or double-tap zoom (iPhone ignores user-scalable=no, this works) */
+html, body { touch-action: pan-x pan-y; }
+button, a, select, input, label, summary, tr.click { touch-action: manipulation; }
+body {
+  background: var(--bg); color: var(--text);
+  font-family: "KP Sans", "Noto Sans Devanagari", "Kohinoor Devanagari", system-ui, sans-serif;
+  font-size: 15px; line-height: 1.5;
+  padding: 0 0 env(safe-area-inset-bottom);
+  overflow-x: clip;               /* never let the page scroll sideways */
+}
+.top { background: var(--accent); color: var(--accent-ink);
+  padding: calc(18px + env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 14px max(16px, env(safe-area-inset-left)); }
+.top h1 { margin: 0; font-size: 1.4rem; line-height: 1.2; }
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.langpick { margin: 0; flex: 0 0 auto; color: inherit; }
+.langpick select {
+  margin: 0; width: auto; height: 34px; padding: 0 26px 0 10px; font-size: 16px; border-radius: 8px;
+  background-color: rgba(255, 255, 255, .15); color: var(--accent-ink); border-color: rgba(255, 255, 255, .35);
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+}
+.langpick select option { color: var(--text); background: var(--card); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.tag { margin: 2px 0 0; opacity: .85; font-size: .9rem; }
+main { max-width: 760px; margin: 0 auto; padding: 10px 10px 24px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px; margin-bottom: 10px; min-width: 0; }
+h2 { margin: 0 0 8px; font-size: 1.1rem; }
+h3 { margin: 14px 0 6px; font-size: .98rem; }
+label { display: block; font-size: .87rem; color: var(--muted); margin-bottom: 8px; flex: 1 1 0; min-width: 0; }
+/* Inputs: fixed height, no vertical padding; the browser (Safari and Chrome)
+   centres the text itself. 16px text stops iPhone from zooming on tap.
+   Date/time fields drop the native iOS look, which ignores width:100% and
+   made the two fields overlap. */
+input, select {
+  display: block; width: 100%; max-width: 100%; min-width: 0; margin-top: 4px;
+  height: 42px; padding: 0 10px; font: inherit; font-size: 16px; font-weight: 400; line-height: normal;
+  color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 10px;
+}
+input[type="date"], input[type="time"] { -webkit-appearance: none; appearance: none; text-align: left; }
+input::-webkit-date-and-time-value { text-align: left; margin: 0; min-height: 0; }
+input::-webkit-datetime-edit { padding: 0; }
+select { -webkit-appearance: none; appearance: none; padding-right: 30px;
+  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position: calc(100% - 16px) 50%, calc(100% - 11px) 50%; background-size: 5px 5px, 5px 5px; background-repeat: no-repeat; }
+.row { display: flex; gap: 8px; min-width: 0; }
+.row > label { flex: 1 1 0; min-width: 0; }
+.adv summary { cursor: pointer; color: var(--accent); margin-bottom: 8px; display: flex; align-items: center; gap: 6px; list-style: none; }
+.adv summary::-webkit-details-marker { display: none; }
+.adv summary::before { content: '▸'; display: inline-block; width: 1em; text-align: center; transform-origin: 50% 50%; transition: transform .15s; }
+.adv[open] summary::before { transform: rotate(90deg); }
+.btns { display: flex; gap: 10px; margin-top: 6px; }
+[hidden] { display: none !important; }
+/* Buttons: centre the label both ways with flexbox. With the bundled
+   KP Sans font, equal top and bottom padding centres the letter body
+   (shirorekha/cap height to baseline) in the box on every phone. */
+button {
+  font: inherit; line-height: 1.25; border-radius: 10px; border: 1px solid var(--line);
+  background: var(--card); color: var(--text); cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; text-align: center;
+  gap: 6px; min-height: 40px; padding: 9px 12px;
+  -webkit-tap-highlight-color: transparent;
+}
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); flex: 1; font-weight: 600; }
+.seg { display: flex; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 3px; margin-bottom: 12px; }
+.seg button { flex: 1; border: none; background: transparent; border-radius: 9px; padding: 8px 6px; min-height: 38px; }
+.seg button.on { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.kundli { display: block; width: 100%; max-width: 440px; margin: 0 auto; height: auto; }
+.kundli .frame { fill: none; stroke: var(--accent); stroke-width: 2; }
+.kundli .line { stroke: var(--accent); stroke-width: 1.2; fill: none; }
+.kundli .lag { fill: var(--hl); }
+.kundli .sn { fill: var(--muted); font-size: 13px; font-weight: 600; }
+.kundli .pl { fill: var(--text); font-size: 12.5px; font-weight: 600; }
+.kundli .pl.r { fill: var(--retro); }
+.kundli .lg { fill: var(--accent); font-size: 12.5px; font-weight: 700; }
+.kundli .ctr { fill: var(--muted); font-size: 13px; }
+
+.seg.small { max-width: 440px; margin: 0 auto 10px; }
+.seg.small button { padding: 6px 6px; min-height: 36px; font-size: .9rem; }
+.q { font-style: italic; margin: 4px 0 6px; }
+/* Tabs: 3 x 2 grid so every tab is visible on a phone (no sideways scroll). */
+.tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 10px; }
+.tabs button { border-radius: 999px; padding: 7px 4px; min-height: 38px; font-size: .9rem; min-width: 0; }
+.tabs button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: .9rem; font-variant-numeric: tabular-nums; }
+th, td { padding: 7px 5px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; vertical-align: middle; }
+/* first column stays visible while a wide table scrolls sideways */
+.scroll th:first-child, .scroll td:first-child { position: sticky; left: 0; z-index: 1; background: var(--card); }
+tr.now td:first-child { background: var(--hl); }
+/* tables of planet lists wrap inside the card instead of scrolling */
+table.wrap td { white-space: normal; min-width: 3.2em; }
+table.wrap td:first-child { min-width: 0; width: 2.2em; }
+th { color: var(--muted); font-weight: 600; font-size: .8rem; }
+td.sl { font-weight: 700; color: var(--accent); }
+tr.now td { background: var(--hl); }
+.help { font-size: .85rem; color: var(--muted); margin: 0 0 10px; }
+.summary p { margin: 2px 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+/* Chips: same centring rule as buttons (extra top padding for the glyphs). */
+.chip {
+  display: inline-flex; align-items: center; justify-content: center; text-align: center;
+  line-height: 1.25; min-height: 30px; padding: 4px 12px; gap: .3em; flex-wrap: wrap;
+  background: var(--hl); border-radius: 999px; font-size: .9rem;
+}
+details.md { border-bottom: 1px solid var(--line); padding: 6px 0; }
+details.md > summary { cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 8px; list-style: none; padding: 4px 0 2px; font-variant-numeric: tabular-nums; }
+details.md > summary::-webkit-details-marker { display: none; }
+details.md > summary > span:first-child::before { content: '▸'; display: inline-block; width: 1em; margin-right: 4px; text-align: center; transform-origin: 50% 50%; color: var(--muted); transition: transform .15s; }
+details.md[open] > summary > span:first-child::before { transform: rotate(90deg); }
+details.md > summary > span:last-child { font-size: .9rem; white-space: nowrap; }
+details.md.now > summary { font-weight: 700; color: var(--good); }
+details.md table { margin: 6px 0 4px; }
+#saved .chip { cursor: pointer; border: none; min-height: 32px; gap: 0; }
+#saved .chip .x { margin-left: 8px; opacity: .6; }
+footer { text-align: center; color: var(--muted); font-size: .8rem; padding: 10px 16px 24px; }
+.retro { color: var(--retro); font-size: .8em; vertical-align: baseline; }
+
+.scroll { scrollbar-width: thin; }
+
+/* ---- added: options, verdicts, aspects, events ---- */
+label.check { display: flex; align-items: center; gap: 10px; color: var(--text); font-size: .95rem; min-height: 44px; }
+label.check input { width: 22px; height: 22px; min-height: 0; margin: 0; padding: 0; flex: 0 0 auto; accent-color: var(--accent); }
+.panch { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; font-size: .9rem; margin-top: 8px; }
+.panch dt { color: var(--muted); }
+.panch dd { margin: 0; }
+.badge {
+  display: inline-flex; align-items: center; justify-content: center; line-height: 1.25;
+  min-height: 26px; padding: 3px 10px; border-radius: 999px; font-size: .85rem; font-weight: 600; white-space: nowrap;
+}
+.v-yes { background: color-mix(in srgb, var(--good) 16%, transparent); color: var(--good); }
+.v-obstacles, .v-weak { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); }
+.v-no { background: color-mix(in srgb, var(--bad) 14%, transparent); color: var(--bad); }
+.hchip { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; min-height: 26px;
+  padding: 2px 6px; margin: 2px 3px 2px 0; border-radius: 8px; font-weight: 600; font-size: .85rem;
+  background: var(--bg); border: 1px solid var(--line); line-height: 1.25; }
+.hchip.fav { background: color-mix(in srgb, var(--good) 16%, transparent); border-color: transparent; color: var(--good); }
+.hchip.neg { background: color-mix(in srgb, var(--bad) 14%, transparent); border-color: transparent; color: var(--bad); }
+.asp-good { color: var(--good); font-weight: 600; }
+.asp-bad { color: var(--bad); font-weight: 600; }
+tr.sel td { background: var(--hl); }
+tr.click { cursor: pointer; }
+.mini { font-size: .8rem; color: var(--muted); }
+.box { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 10px 0; }
+.box h3 { margin-top: 0; }
+.star { color: var(--accent); }
+
+/* ---- About ---- */
+.topact { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+.iconbtn {
+  min-height: 0; width: 36px; height: 36px; padding: 0; border-radius: 50%; font-size: 1.15rem; line-height: 1;
+  flex: 0 0 auto;
+  background: rgba(255, 255, 255, .15); color: var(--accent-ink); border-color: rgba(255, 255, 255, .35);
+}
+.linkbtn {
+  min-height: 36px; padding: 5px 10px 7px; border: none; background: transparent; color: var(--accent);
+  text-decoration: underline; text-underline-offset: 3px; font-size: .85rem;
+}
+.about h2 { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.about h3 { margin-top: 18px; }
+.about p, .about li { font-size: .92rem; }
+.about ul { margin: 6px 0; padding-left: 1.2em; }
+.about li { margin: 4px 0; }
+.about .closebtn { min-height: 34px; padding: 6px 12px; font-size: .9rem; }
+.about .ver { color: var(--muted); font-size: .85rem; margin: -4px 0 8px; }
+.policylink { color: var(--accent); font-weight: 600; text-underline-offset: 3px; }
+.iconbtn svg { display: block; flex: 0 0 auto; }
+
+/* ---- sub-lord results, 249 table, small buttons ---- */
+.r-gives { background: color-mix(in srgb, var(--good) 16%, transparent); color: var(--good); }
+.r-weak { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); }
+.r-spoils { background: color-mix(in srgb, var(--bad) 14%, transparent); color: var(--bad); }
+.r-none { background: var(--bg); color: var(--muted); }
+.sub249 .scroll { max-height: 360px; overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; }
+.sub249 thead th { position: sticky; top: 0; background: var(--card); z-index: 2; }
+.sub249 tr.click:hover td, tr.click:active td { background: var(--hl); }
+.small-btns { flex-wrap: wrap; margin-top: 10px; }
+.small-btns button { min-height: 36px; padding: 7px 12px; font-size: .9rem; }
+table.wrap .badge { white-space: normal; text-align: center; }
+table.pa td:first-child { width: auto; min-width: 5.5em; }
+table.pa td:first-child .badge { margin-top: 4px; }
+table.wrap th { white-space: normal; }
+table.wrap td { overflow-wrap: anywhere; }
+.hchip { margin-right: 2px; }
+table.pa td:first-child .badge { white-space: nowrap; }
+table.pa td:first-child { min-width: 6.2em; }
+.tapshare { margin-top: 6px; width: 100%; }

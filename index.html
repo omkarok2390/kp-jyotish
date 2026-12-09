@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="mr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#b3122a">
+<!-- installable web app (iPhone: Safari → Share → Add to Home Screen) -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="KP ज्योतिष">
+<title>KP ज्योतिष</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="topbar">
+    <h1 data-i18n="appTitle">KP ज्योतिष</h1>
+    <div class="topact">
+      <button type="button" id="btnAbout" class="iconbtn" aria-label="About"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><circle cx="12" cy="6.9" r="1.7" fill="currentColor"/><rect x="10.75" y="10.3" width="2.5" height="8.4" rx="1.25" fill="currentColor"/></svg></button>
+      <label class="langpick"><span class="sr" data-i18n="language">भाषा</span>
+        <select id="lang" aria-label="Language / भाषा"></select>
+      </label>
+    </div>
+  </div>
+  <p class="tag" data-i18n="tagline"></p>
+</header>
+
+<main>
+  <section class="card about" id="about" hidden></section>
+
+  <section class="card" id="formCard">
+    <div class="seg" role="tablist">
+      <button type="button" data-mode="birth" class="on" data-i18n="modeBirth"></button>
+      <button type="button" data-mode="horary" data-i18n="modeHorary"></button>
+    </div>
+    <h2 id="formTitle"></h2>
+    <p class="help" id="horaryHelp" data-i18n="horaryHelp" hidden></p>
+    <details id="subTableBox" class="adv sub249" hidden>
+      <summary data-i18n="subTableTitle"></summary>
+      <p class="help" data-i18n="subTableHelp"></p>
+      <div class="scroll" id="subTable"></div>
+    </details>
+    <form id="birthForm" autocomplete="off">
+      <label id="lblName"><span></span>
+        <input id="f-name" type="text">
+      </label>
+      <label id="lblNum" hidden><span data-i18n="number"></span>
+        <input id="f-num" type="number" min="1" max="249" step="1" inputmode="numeric" data-i18n-ph="numberPh">
+      </label>
+      <div class="row">
+        <label><span id="lblDate"></span>
+          <input id="f-date" type="date" required>
+        </label>
+        <label><span id="lblTime"></span>
+          <input id="f-time" type="time" step="1" required>
+        </label>
+      </div>
+      <label><span data-i18n="place"></span>
+        <select id="f-city"></select>
+      </label>
+      <div class="row" id="customPlace">
+        <label><span data-i18n="lat"></span>
+          <input id="f-lat" type="number" step="0.0001" required>
+        </label>
+        <label><span data-i18n="lon"></span>
+          <input id="f-lon" type="number" step="0.0001" required>
+        </label>
+      </div>
+      <details class="adv">
+        <summary data-i18n="more"></summary>
+        <div class="row">
+          <label><span data-i18n="tz"></span>
+            <input id="f-tz" type="number" step="0.25" value="5.5">
+          </label>
+          <label><span data-i18n="rahu"></span>
+            <select id="f-node">
+              <option value="mean" data-i18n="rahuMean"></option>
+              <option value="true" data-i18n="rahuTrue"></option>
+            </select>
+          </label>
+        </div>
+        <label><span data-i18n="ayanLabel"></span>
+          <select id="f-ayan">
+            <option value="kp" data-i18n="ayanKp"></option>
+            <option value="kpnew" data-i18n="ayanKpNew"></option>
+            <option value="lahiri" data-i18n="ayanLahiri"></option>
+            <option value="raman" data-i18n="ayanRaman"></option>
+          </select>
+        </label>
+        <label class="check"><input id="f-outer" type="checkbox"> <span data-i18n="outerLabel"></span></label>
+      </details>
+      <div class="btns">
+        <button type="submit" class="primary" id="btnSubmit"></button>
+        <button type="button" id="btnNow" data-i18n="btnNow"></button>
+      </div>
+    </form>
+    <div id="saved"></div>
+  </section>
+
+  <section id="result" hidden>
+    <div class="card summary" id="summary"></div>
+
+    <nav class="tabs" role="tablist">
+      <button data-tab="chart" class="on" data-i18n="tabChart"></button>
+      <button data-tab="grah" data-i18n="tabGrah"></button>
+      <button data-tab="bhav" data-i18n="tabBhav"></button>
+      <button data-tab="karak" data-i18n="tabKarak"></button>
+      <button data-tab="dasha" data-i18n="tabDasha"></button>
+      <button data-tab="events" data-i18n="tabEvents"></button>
+      <button data-tab="transit" data-i18n="tabTransit"></button>
+      <button data-tab="ruling" data-i18n="tabRuling"></button>
+      <button data-tab="rectify" data-i18n="tabRectify"></button>
+    </nav>
+
+    <div class="card tab" id="tab-chart"></div>
+    <div class="card tab" id="tab-grah" hidden></div>
+    <div class="card tab" id="tab-bhav" hidden></div>
+    <div class="card tab" id="tab-karak" hidden></div>
+    <div class="card tab" id="tab-dasha" hidden></div>
+    <div class="card tab" id="tab-events" hidden></div>
+    <div class="card tab" id="tab-transit" hidden></div>
+    <div class="card tab" id="tab-ruling" hidden></div>
+    <div class="card tab" id="tab-rectify" hidden></div>
+  </section>
+</main>
+
+<footer><span data-i18n="footer"></span><br>
+  <button type="button" id="btnAbout2" class="linkbtn" data-i18n="aboutLink"></button></footer>
+
+<script src="astronomy.browser.min.js"></script>
+<script src="kp-engine.js"></script>
+<script src="i18n.js"></script>
+<script src="cities.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

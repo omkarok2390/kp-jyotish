@@ -2,7 +2,7 @@
  * All app files are cached on first visit; afterwards the app opens from the
  * cache with no internet, and quietly refreshes the cache when online.
  * Bump VERSION on every release so phones pick up the new files. */
-const VERSION = 'kp-v2.6';
+const VERSION = 'kp-v2.7';
 const FILES = [
   './', './index.html', './style.css', './app.js', './kp-engine.js', './i18n.js', './cities.js',
   './astronomy.browser.min.js', './privacy.html', './manifest.webmanifest',

@@ -127,11 +127,36 @@
     $('saved').hidden = h;
     $('btnSubmit').textContent = t(h ? 'btnHorary' : 'btnChart');
   }
+  // Each mode (birth / horary) keeps its own filled-in values; switching
+  // back and forth restores them instead of clearing the form.
+  const FORM_IDS = ['f-name', 'f-num', 'f-date', 'f-time', 'f-city', 'f-lat', 'f-lon', 'f-tz', 'f-node', 'f-ayan'];
+  const formState = {};
+  function saveFormState(m) {
+    const st = {};
+    FORM_IDS.forEach((id) => { st[id] = $(id).value; });
+    st.outer = $('f-outer').checked;
+    formState[m] = st;
+  }
+  function restoreFormState(m) {
+    const st = formState[m];
+    if (!st) return false;
+    FORM_IDS.forEach((id) => { $(id).value = st[id]; });
+    $('f-outer').checked = st.outer;
+    return true;
+  }
   function setMode(m) {
+    if (m === mode) return;
+    saveFormState(mode);
+    const prev = formState[mode];
     mode = m;
     modeLabels();
-    $('f-name').value = '';
-    if (m === 'horary') { setNow(); $('f-num').focus(); }
+    if (!restoreFormState(m)) {
+      // first visit to this mode: keep place and options, start fresh otherwise
+      $('f-name').value = '';
+      if (m === 'horary') { setNow(); $('f-num').value = ''; }
+      else if (prev) { /* birth after horary first time: keep place */ }
+    }
+    if (m === 'horary' && !$('f-num').value) $('f-num').focus();
   }
   document.querySelectorAll('.seg button[data-mode]').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
 
@@ -318,11 +343,10 @@
         </div>
         ${panchangHtml(c)}`;
     }
-    $('summary').insertAdjacentHTML('beforeend', `<div class="btns"><button type="button" class="primary" id="btnShare">↗ ${t('pdfBtn')}</button>
-      <button type="button" id="btnShareImg">${t('imgBtn')}</button></div>
-      <p class="mini" id="shareMsg"></p>`);
+    $('shareBar').innerHTML = `<button type="button" class="primary" id="btnShare">↗ ${t('pdfBtn')}</button>
+      <p class="mini" id="shareMsg"></p>`;
     $('btnShare').addEventListener('click', () => sharePdf(o, c));
-    $('btnShareImg').addEventListener('click', () => shareChart(o, c));
+    schedulePdf(o, c);
     renderChart(c); renderGrah(c); renderBhav(c); renderKarak(c); renderDasha(c); renderRuling(o);
     renderEvents(c, o); renderTransit(c); renderRectify(o, c);
     $('result').hidden = false;
@@ -475,13 +499,11 @@
         <button type="button" data-style="south" class="${style === 'south' ? 'on' : ''}">${t('south')}</button>
       </div>
       ${style === 'north' ? northSVG(c) : southSVG(c)}
-      <div class="btns"><button type="button" class="primary" id="btnShare2">↗ ${t('pdfBtn')}</button>
-        <button type="button" id="btnShare2Img">${t('imgBtn')}</button></div>
-      <p class="mini" id="shareMsg2"></p>
       <p class="help" style="margin-top:10px">${t(style === 'north' ? 'northHelp' : 'southHelp')} ${t('chartKey')}</p>`;
-    $('btnShare2').addEventListener('click', () => sharePdf(current.o, c, $('shareMsg2')));
-    $('btnShare2Img').addEventListener('click', () => shareChart(current.o, c, $('shareMsg2')));
-    box.querySelectorAll('[data-style]').forEach((b) => b.addEventListener('click', () => { ls.set('kp-chart-style', b.dataset.style); renderChart(c); }));
+    box.querySelectorAll('[data-style]').forEach((b) => b.addEventListener('click', () => {
+      ls.set('kp-chart-style', b.dataset.style); renderChart(c);
+      if (current) schedulePdf(current.o, c);   // the PDF shows the chosen chart style
+    }));
   }
 
   function lordCells(x) {
@@ -1051,15 +1073,53 @@
     return pages;
   }
 
-  async function sharePdf(o, c, msgEl) {
-    const msg = msgEl || $('shareMsg');
-    msg.textContent = t('pdfMaking');
-    try {
+  // Safari lets a page open the share sheet only within about a second of a
+  // tap. Building the PDF can take longer on a phone, so it is built in the
+  // background as soon as a chart is shown; the share button then shares the
+  // ready file straight away.
+  let pdfReady = null, pdfBuilding = null, pdfTimer = null;
+  const pdfKey = (o) => JSON.stringify([o, lang, ls.get('kp-chart-style', 'north')]);
+  async function makePdf(o, c) {
+    const key = pdfKey(o);
+    if (pdfReady && pdfReady.key === key) return pdfReady;
+    if (pdfBuilding && pdfBuilding.key === key) return pdfBuilding.p;
+    const p = (async () => {
       const pages = await buildPdfPages(o, c);
       const jpegs = pages.map((cv) => bytesFromDataUrl(cv.toDataURL('image/jpeg', 0.9)));
       const pdf = pdfFromJpegs(jpegs, pages[0].width, pages[0].height);
       const nm = (c.horary ? `prashna-${c.horary.no}` : (o.name || 'kundli')).replace(/[^\p{L}\p{M}\p{N}_-]+/gu, '-');
-      await shareFile(`${nm}-${stamp()}.pdf`, b64FromBytes(pdf), 'application/pdf');
+      const name = `${nm}-${stamp()}.pdf`;
+      const r = { key, name, bytes: pdf, file: new File([pdf], name, { type: 'application/pdf' }) };
+      if (pdfKey(o) === key) pdfReady = r;
+      return r;
+    })();
+    pdfBuilding = { key, p };
+    try { return await p; } finally { if (pdfBuilding && pdfBuilding.key === key) pdfBuilding = null; }
+  }
+  function schedulePdf(o, c) {
+    clearTimeout(pdfTimer);
+    pdfTimer = setTimeout(() => { makePdf(o, c).catch(() => {}); }, 600);
+  }
+  async function sharePdf(o, c, msgEl) {
+    const msg = msgEl || $('shareMsg');
+    const key = pdfKey(o);
+    const cap = window.Capacitor;
+    const native = cap && cap.isNativePlatform && cap.isNativePlatform();
+    try {
+      if (!native && pdfReady && pdfReady.key === key && navigator.canShare && navigator.share
+          && navigator.canShare({ files: [pdfReady.file] })) {
+        // ready file: call share immediately, inside the tap
+        msg.textContent = '';
+        try { await navigator.share({ files: [pdfReady.file], title: pdfReady.name }); } catch (e) {
+          if (e && e.name === 'AbortError') return;
+          if (e && e.name === 'NotAllowedError') { offerTapToShare(msg, pdfReady.file); return; }
+          throw e;
+        }
+        return;
+      }
+      msg.textContent = t('pdfMaking');
+      const r = await makePdf(o, c);
+      await shareFile(r.name, b64FromBytes(r.bytes), 'application/pdf');
       msg.textContent = '';
     } catch (e) {
       if (e && e.needTap) offerTapToShare(msg, e.needTap);
@@ -1069,7 +1129,7 @@
   window.__kpBuildPdfPages = buildPdfPages; // used by tests only
 
   // ---- About / references ----
-  const APP_VERSION = '2.6';
+  const APP_VERSION = '2.7';
   const list = (arr) => `<ul>${arr.map((x) => `<li>${x}</li>`).join('')}</ul>`;
   function renderAbout() {
     const box = $('about');

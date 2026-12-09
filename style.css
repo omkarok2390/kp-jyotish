@@ -220,3 +220,7 @@ table.pa td:first-child { min-width: 6.2em; }
 .dt input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; opacity: 0;
   cursor: pointer; -webkit-appearance: none; appearance: none; background: transparent; }
 .dt:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+.sharebar { display: flex; flex-direction: column; gap: 6px; }
+.sharebar button { width: 100%; }
+.sharebar .mini { margin: 0; text-align: center; }
+.sharebar .mini:empty { display: none; }

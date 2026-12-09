@@ -45,6 +45,46 @@
     set(v) { ls.set('kp-saved', JSON.stringify(v)); },
   };
 
+  // ---- date/time boxes: our own centred label over the native picker ----
+  // Safari draws its date/time text in its own spot (off-centre). We show the
+  // value in a label we control; the real input sits on top, invisible, so a
+  // tap still opens the phone's native picker.
+  const DT_ICON = {
+    date: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3.5 10h17M8 3v4M16 3v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+    time: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 7.5V12l3 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  };
+  const valueDesc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+  const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+  const showDT = (inp) => {
+    const v = valueDesc.get.call(inp);
+    if (!v) return '—';
+    return inp.type === 'date' ? v.split('-').reverse().join('/') : v;
+  };
+  function enhanceDT(root) {
+    (root || document).querySelectorAll('input[type=date]:not([data-dt]), input[type=time]:not([data-dt])').forEach((inp) => {
+      inp.dataset.dt = '1';
+      const box = document.createElement('span');
+      box.className = 'dt';
+      const lab = document.createElement('span');
+      lab.className = 'dt-val';
+      inp.parentNode.insertBefore(box, inp);
+      box.appendChild(lab);
+      box.insertAdjacentHTML('beforeend', DT_ICON[inp.type]);
+      box.appendChild(inp);
+      const upd = () => { lab.textContent = showDT(inp); };
+      Object.defineProperty(inp, 'value', {
+        configurable: true,
+        get() { return valueDesc.get.call(this); },
+        set(v) { valueDesc.set.call(this, v); upd(); },
+      });
+      inp.addEventListener('input', upd);
+      inp.addEventListener('change', upd);
+      // desktop browsers open the picker only from their own icon
+      if (!isTouch) inp.addEventListener('click', () => { try { inp.showPicker(); } catch (e) { /* ignore */ } });
+      upd();
+    });
+  }
+
   // ---- form setup ----
   const citySel = $('f-city');
   const cityCol = () => ({ mr: 0, hi: 1, en: 2 }[lang] ?? 2);
@@ -278,9 +318,11 @@
         </div>
         ${panchangHtml(c)}`;
     }
-    $('summary').insertAdjacentHTML('beforeend', `<div class="btns"><button type="button" class="primary" id="btnShare">↗ ${t('shareBtn')}</button></div>
+    $('summary').insertAdjacentHTML('beforeend', `<div class="btns"><button type="button" class="primary" id="btnShare">↗ ${t('pdfBtn')}</button>
+      <button type="button" id="btnShareImg">${t('imgBtn')}</button></div>
       <p class="mini" id="shareMsg"></p>`);
-    $('btnShare').addEventListener('click', () => shareChart(o, c));
+    $('btnShare').addEventListener('click', () => sharePdf(o, c));
+    $('btnShareImg').addEventListener('click', () => shareChart(o, c));
     renderChart(c); renderGrah(c); renderBhav(c); renderKarak(c); renderDasha(c); renderRuling(o);
     renderEvents(c, o); renderTransit(c); renderRectify(o, c);
     $('result').hidden = false;
@@ -415,7 +457,7 @@
       g.font = `400 24px ${FONT}`; g.fillStyle = IMG.muted;
       g.fillText(t('imgFooter'), 48, H - 50);
       const b64 = cv.toDataURL('image/png').split(',')[1];
-      const nm = (c.horary ? `prashna-${c.horary.no}` : (o.name || 'kundli')).replace(/[^\p{L}\p{N}_-]+/gu, '-');
+      const nm = (c.horary ? `prashna-${c.horary.no}` : (o.name || 'kundli')).replace(/[^\p{L}\p{M}\p{N}_-]+/gu, '-');
       await shareFile(`${nm}-${stamp()}.png`, b64, 'image/png');
       msg.textContent = '';
     } catch (e) {
@@ -433,10 +475,12 @@
         <button type="button" data-style="south" class="${style === 'south' ? 'on' : ''}">${t('south')}</button>
       </div>
       ${style === 'north' ? northSVG(c) : southSVG(c)}
-      <div class="btns"><button type="button" class="primary" id="btnShare2">↗ ${t('shareBtn')}</button></div>
+      <div class="btns"><button type="button" class="primary" id="btnShare2">↗ ${t('pdfBtn')}</button>
+        <button type="button" id="btnShare2Img">${t('imgBtn')}</button></div>
       <p class="mini" id="shareMsg2"></p>
       <p class="help" style="margin-top:10px">${t(style === 'north' ? 'northHelp' : 'southHelp')} ${t('chartKey')}</p>`;
-    $('btnShare2').addEventListener('click', () => shareChart(current.o, c, $('shareMsg2')));
+    $('btnShare2').addEventListener('click', () => sharePdf(current.o, c, $('shareMsg2')));
+    $('btnShare2Img').addEventListener('click', () => shareChart(current.o, c, $('shareMsg2')));
     box.querySelectorAll('[data-style]').forEach((b) => b.addEventListener('click', () => { ls.set('kp-chart-style', b.dataset.style); renderChart(c); }));
   }
 
@@ -704,6 +748,7 @@
       <p class="mini">${t('asOf', { t: `${fmtDate(now)} ${loc.toISOString().slice(11, 19)}` })}</p>
       <div class="scroll"><table><thead><tr><th>${t('hPlanet')}</th><th>${t('hSign')}</th><th>${t('hDeg')}</th><th>${t('hStarLord')}</th><th>${t('hSub')}</th><th>${t('natalHouse')}</th></tr></thead>
       <tbody>${rows}</tbody></table></div>`;
+    enhanceDT(box);
     $('btnTrNow').addEventListener('click', () => renderTransit(c));
     $('btnTrShow').addEventListener('click', () => {
       const [y, mo, d] = $('trDate').value.split('-').map(Number);
@@ -734,6 +779,7 @@
         <div class="btns"><button type="button" class="primary" id="btnRectEv">${t('rectEventBtn')}</button></div>
         <div id="rectEvOut"></div>
       </div>`;
+    enhanceDT(box);
     $('btnRectEv').addEventListener('click', () => {
       const v = $('reDate').value;
       if (!v) { $('rectEvOut').innerHTML = `<p class="help">${t('errInput')}</p>`; return; }
@@ -773,8 +819,257 @@
     save(o); compute(o);
   });
 
+  // ---- Full kundali as an A4 PDF ------------------------------------------
+  // Each page is drawn on a canvas (150 dpi A4) by a tiny layout engine that
+  // never splits a row, keeps a heading with its first rows, and repeats
+  // table headers on new pages. Pages are stored as JPEG images in a
+  // hand-written PDF (no library needed, works offline).
+  function pdfFromJpegs(jpegs, pxW, pxH) {
+    const enc = new TextEncoder(), parts = [], offs = [];
+    let len = 0;
+    const push = (x) => { const b = typeof x === 'string' ? enc.encode(x) : x; parts.push(b); len += b.length; };
+    const PW = 595.28, PH = 841.89, n = jpegs.length, total = 3 + 3 * n;
+    const obj = (id, body) => { offs[id] = len; push(`${id} 0 obj\n`); body(); push('\nendobj\n'); };
+    push('%PDF-1.4\n%âãÏÓ\n');
+    obj(1, () => push('<< /Type /Catalog /Pages 2 0 R >>'));
+    obj(2, () => push(`<< /Type /Pages /Count ${n} /Kids [${jpegs.map((_, i) => `${3 + 3 * i} 0 R`).join(' ')}] >>`));
+    jpegs.forEach((jp, i) => {
+      const id = 3 + 3 * i, cs = `q ${PW} 0 0 ${PH} 0 0 cm /Im${i} Do Q`;
+      obj(id, () => push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /XObject << /Im${i} ${id + 2} 0 R >> >> /Contents ${id + 1} 0 R >>`));
+      obj(id + 1, () => push(`<< /Length ${cs.length} >>\nstream\n${cs}\nendstream`));
+      obj(id + 2, () => {
+        push(`<< /Type /XObject /Subtype /Image /Width ${pxW} /Height ${pxH} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jp.length} >>\nstream\n`);
+        push(jp); push('\nendstream');
+      });
+    });
+    const xref = len;
+    push(`xref\n0 ${total}\n0000000000 65535 f \n`);
+    for (let i = 1; i < total; i++) push(`${String(offs[i]).padStart(10, '0')} 00000 n \n`);
+    push(`trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+    const out = new Uint8Array(len);
+    let k = 0;
+    for (const b of parts) { out.set(b, k); k += b.length; }
+    return out;
+  }
+  const b64FromBytes = (u8) => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
+  const bytesFromDataUrl = (d) => { const b = atob(d.split(',')[1]); const u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
+
+  async function buildPdfPages(o, c) {
+    if (document.fonts && document.fonts.load) {
+      await Promise.all(['400 24px "KP Sans"', '700 24px "KP Sans"'].map((f) => document.fonts.load(f, 'कA')));
+    }
+    const W = 1240, H = 1754, M = 76, TOP = 128, BOTTOM = H - 96;
+    const C = { ink: '#2a1614', muted: '#76605b', kum: '#b3122a', tint: '#fde6e4', line: '#ead9d4', alt: '#fcf7f5', retro: '#1f5fbf', good: '#1d7a4a', warn: '#a35d00' };
+    const F = (wt, px) => `${wt} ${px}px ${FONT}`;
+    const pages = [];
+    let g, y;
+    const titleRight = c.horary ? t('horaryHead', { n: c.horary.no }) : (o.name || t('chartDefault'));
+    function newPage() {
+      const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+      g = cv.getContext('2d'); g.textBaseline = 'middle';
+      g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H);
+      g.fillStyle = C.kum; g.fillRect(0, 0, W, 84);
+      g.fillStyle = '#ffffff'; g.font = F(700, 34); g.textAlign = 'left'; g.fillText(t('appTitle'), M, 44);
+      g.font = F(400, 26); g.textAlign = 'right'; g.fillText(titleRight, W - M, 44, W / 2); g.textAlign = 'left';
+      pages.push(cv); y = TOP;
+    }
+    const ensure = (h) => { if (y + h > BOTTOM) newPage(); };
+    function wrapLines(text, maxW, font) {
+      g.font = font;
+      const words = String(text).split(' '), lines = [];
+      let cur = '';
+      for (const w of words) {
+        const tryS = cur ? cur + ' ' + w : w;
+        if (g.measureText(tryS).width <= maxW || !cur) cur = tryS; else { lines.push(cur); cur = w; }
+      }
+      if (cur) lines.push(cur);
+      return lines.length ? lines : [''];
+    }
+    // Headings and intro lines wait in `pending` and are drawn together with
+    // the next table/block, so a heading never sits alone at a page bottom.
+    let pending = [];
+    function flush(needAfter) {
+      const ph = pending.reduce((a, b) => a + b.h, 0);
+      ensure(ph + needAfter);
+      pending.forEach((b) => { b.draw(); y += b.h; });
+      pending = [];
+    }
+    function heading(text) {
+      pending.push({ h: 64, draw: () => {
+        g.font = F(700, 30); g.fillStyle = C.kum; g.fillText(text, M, y + 20);
+        g.fillRect(M, y + 44, W - 2 * M, 3);
+      } });
+    }
+    function para(text, font, color) {
+      const lines = wrapLines(text, W - 2 * M, font || F(400, 22));
+      pending.push({ h: lines.length * 32 + 12, draw: () => {
+        g.font = font || F(400, 22); g.fillStyle = color || C.muted;
+        lines.forEach((ln, i) => g.fillText(ln, M, y + 16 + i * 32));
+      } });
+    }
+    // cols: [{ h, w (share of width), align }]; rows: arrays of cells
+    // (string or { t, color, bold, bg })
+    function table(cols, rows) {
+      const tw = W - 2 * M, sum = cols.reduce((a, b) => a + b.w, 0);
+      const ws = cols.map((x) => (x.w / sum) * tw);
+      const xs = ws.reduce((acc, w, i) => { acc.push(i ? acc[i - 1] + ws[i - 1] : M); return acc; }, []);
+      const PAD = 12, LH = 31, HEADH = 48;
+      const drawHead = () => {
+        g.fillStyle = C.tint; g.fillRect(M, y, tw, HEADH);
+        g.font = F(700, 21); g.fillStyle = C.muted;
+        cols.forEach((col, i) => g.fillText(col.h, xs[i] + PAD, y + HEADH / 2, ws[i] - 2 * PAD));
+        y += HEADH;
+      };
+      // measure every row first, so a table that fits on one page is never split
+      const prepared = rows.map((r) => {
+        const cells = r.map((cell) => (typeof cell === 'object' && cell !== null ? cell : { t: cell }));
+        const lines = cells.map((cell, i) => wrapLines(cell.t, ws[i] - 2 * PAD, F(cell.bold ? 700 : 400, 22)));
+        return { cells, lines, rh: Math.max(...lines.map((l) => l.length)) * LH + 18 };
+      });
+      const totalH = HEADH + prepared.reduce((a, r) => a + r.rh, 0);
+      if (totalH + pending.reduce((a, b) => a + b.h, 0) <= BOTTOM - TOP) flush(totalH); else flush(HEADH + prepared[0].rh);
+      drawHead();
+      prepared.forEach(({ cells, lines, rh }, ri) => {
+        if (y + rh > BOTTOM) { newPage(); drawHead(); }
+        g.fillStyle = cells.some((x) => x.bg) ? cells.find((x) => x.bg).bg : (ri % 2 ? C.alt : '#ffffff');
+        g.fillRect(M, y, tw, rh);
+        cells.forEach((cell, i) => {
+          g.font = F(cell.bold ? 700 : 400, 22); g.fillStyle = cell.color || C.ink;
+          lines[i].forEach((ln, li) => g.fillText(ln, xs[i] + PAD, y + 9 + LH / 2 + li * LH));
+        });
+        g.fillStyle = C.line; g.fillRect(M, y + rh - 1, tw, 1);
+        y += rh;
+      });
+      y += 26;
+    }
+    function keyValues(pairs) {
+      const colW = (W - 2 * M) / 2, LH = 36;
+      const rowsN = Math.ceil(pairs.length / 2);
+      flush(rowsN * LH + 10);
+      pairs.forEach(([k, v], i) => {
+        const cx = M + (i % 2) * colW, cy = y + Math.floor(i / 2) * LH + LH / 2;
+        g.font = F(400, 21); g.fillStyle = C.muted; g.fillText(k, cx, cy, 190);
+        g.font = F(700, 23); g.fillStyle = C.ink; g.fillText(v, cx + 200, cy, colW - 210);
+      });
+      y += rowsN * LH + 16;
+    }
+
+    newPage();
+    // --- details
+    const Lg = c.cusps[1], Mo = c.planets.Mo, pc = c.panchang;
+    const tName = L().tithis[pc.tithi === 30 ? 15 : pc.tithi === 15 ? 14 : (pc.tithi - 1) % 15];
+    const cityName = o.city !== 'custom' && CITIES[o.city] ? CITIES[o.city][cityCol()] : '';
+    g.font = F(700, 40); g.fillStyle = C.ink;
+    g.fillText(c.horary ? t('horaryHead', { n: c.horary.no }) : (o.name || t('chartDefault')), M, y + 22, W - 2 * M);
+    y += 56;
+    if (c.horary && o.name) para('“' + o.name + '”', F(400, 24), C.ink);
+    const ayanLabel = { kp: t('ayanKp'), kpnew: t('ayanKpNew'), lahiri: t('ayanLahiri'), raman: t('ayanRaman') }[c.opts.ayan] || 'KP';
+    keyValues([
+      [c.horary ? t('judgDate') : t('birthDate'), `${p2(o.day)}/${p2(o.month)}/${o.year}`],
+      [c.horary ? t('judgTime') : t('birthTime'), `${p2(o.hour)}:${p2(o.minute)}:${p2(o.second || 0)}`],
+      [t('place'), cityName || '—'],
+      [t('lat') + ' / ' + t('lon').split(' ')[0], `${o.lat.toFixed(4)}, ${o.lon.toFixed(4)}`],
+      [t('lagna'), `${SIGN(Lg.sign)} ${dms(Lg.signDeg)}`],
+      [t('moonSign'), SIGN(Mo.sign)],
+      [t('nakshatra'), `${NAK(Mo.nak)} (${Mo.pada})`],
+      [t('ayanamsa'), `${dms(c.ayanamsa)} · ${ayanLabel}`],
+      [t('tithi'), `${L().paksha[pc.paksha]} ${tName}`],
+      [t('yoga') + ' / ' + t('karana'), `${L().yogas[pc.yoga]} / ${L().karanas[pc.karana]}`],
+      [t('vaarLabel'), WD(c.vaar ? c.vaar.weekday : c.weekday)],
+      [t('fortuna'), `${SIGN(c.fortuna.sign)} ${dms(c.fortuna.signDeg)}`],
+    ]);
+    if (c.horary) {
+      const gseg = c.horary;
+      para(t('horaryRange', { n: gseg.no, sign: SIGN(gseg.sign), a: dms(gseg.start - gseg.sign * 30), b: dms(gseg.end - gseg.sign * 30) }));
+    }
+    // --- chart
+    const svgUrl = URL.createObjectURL(new Blob([chartSvgForImage(c)], { type: 'image/svg+xml' }));
+    const im = await loadImg(svgUrl);
+    URL.revokeObjectURL(svgUrl);
+    const CH = 660;
+    flush(CH + 20);
+    g.drawImage(im, (W - CH) / 2, y, CH, CH);
+    y += CH + 24;
+    // --- planets
+    heading(t('grahTitle'));
+    const retroOf = (p) => c.planets[p].retro && p !== 'Ra' && p !== 'Ke';
+    table([{ h: t('hPlanet'), w: 1.5 }, { h: t('hSign'), w: 1.3 }, { h: t('hDeg'), w: 1.4 }, { h: t('hNak'), w: 2.2 },
+      { h: t('hSignLord'), w: 1 }, { h: t('hStarLord'), w: 1 }, { h: t('hSub'), w: 0.9 }, { h: t('hSubSub'), w: 1 }, { h: t('hHouse'), w: 0.8 }],
+    c.bodies.map((p) => { const x = c.planets[p]; return [
+      { t: PN(p) + (retroOf(p) ? ' ' + retroMark() : ''), bold: true, color: retroOf(p) ? C.retro : C.ink },
+      SIGN(x.sign), dms(x.signDeg), `${NAK(x.nak)}-${x.pada}`, PS(x.signLord), PS(x.starLord),
+      { t: PS(x.subLord), bold: true, color: C.kum }, PS(x.subSubLord), String(x.house)]; }));
+    // --- cusps
+    heading(t('bhavTitle'));
+    table([{ h: t('hHouse'), w: 0.8 }, { h: t('hSign'), w: 1.4 }, { h: t('hDeg'), w: 1.5 }, { h: t('hNak'), w: 2.3 },
+      { h: t('hSignLord'), w: 1 }, { h: t('hStarLord'), w: 1 }, { h: t('hSub'), w: 0.9 }, { h: t('hSubSub'), w: 1 }],
+    [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((h) => { const x = c.cusps[h]; return [
+      { t: String(h), bold: true }, SIGN(x.sign), dms(x.signDeg), NAK(x.nak), PS(x.signLord), PS(x.starLord),
+      { t: PS(x.subLord), bold: true, color: C.kum }, PS(x.subSubLord)]; }));
+    // --- house significators
+    heading(t('karakTitle'));
+    table([{ h: t('hHouse'), w: 0.7 }, { h: t('level', { n: 1 }), w: 2 }, { h: t('level', { n: 2 }), w: 2 }, { h: t('level', { n: 3 }), w: 2 }, { h: t('level', { n: 4 }), w: 2 }],
+      [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((h) => { const x = c.houses[h]; return [{ t: String(h), bold: true }, pl(x.L1), pl(x.L2), pl(x.L3), pl(x.L4)]; }));
+    // --- planet significations
+    heading(t('planetSigTitle'));
+    table([{ h: t('hPlanet'), w: 1.4 }, { h: 'A', w: 0.8 }, { h: 'B', w: 0.8 }, { h: 'C', w: 1.2 }, { h: 'D', w: 1.2 }, { h: t('viaStarL'), w: 2 }, { h: t('viaSubL'), w: 2 }],
+      KP.PLANETS.map((p) => { const s = c.sig[p], x = c.planets[p]; return [{ t: PN(p), bold: true }, hs(s.A), hs(s.B), hs(s.C), hs(s.E ? s.D.concat(s.E) : s.D),
+        `${PS(x.starLord)}: ${hs(KP.housesSignified(c, x.starLord))}`, { t: `${PS(x.subLord)}: ${hs(KP.housesSignified(c, x.subLord))}`, color: C.kum }]; }));
+    // --- events
+    heading(t('eventsTitle'));
+    table([{ h: t('hMatter'), w: 2.6 }, { h: t('hCusp'), w: 0.7 }, { h: t('hCsl'), w: 1 }, { h: t('favHouses'), w: 1.4 }, { h: t('hVerdict'), w: 2.2 }],
+      Object.keys(KP.MATTERS).map((k) => { const m = KP.MATTERS[k], pr = KP.promise(c, m);
+        const col = { yes: C.good, obstacles: C.warn, weak: C.warn, no: C.kum }[pr.verdict];
+        return [{ t: L().matters[k], bold: true }, String(m.cusp), PS(pr.csl), hs(pr.fav), { t: L().verdicts[pr.verdict], color: col, bold: true }]; }));
+    // --- dasha
+    if (c.dasha) {
+      const now = new Date(), isNow = (x) => x.start <= now && now < x.end;
+      heading(t('dashaTitle'));
+      const dsh = c.dasha, yy = Math.floor(dsh.balanceYears), mo = Math.floor((dsh.balanceYears - yy) * 12), dd = Math.round(((dsh.balanceYears - yy) * 12 - mo) * 30.4375);
+      para(t('dashaHelp', { p: PN(dsh.balanceLord), y: yy, m: mo, d: dd }).replace(/<[^>]+>/g, ''));
+      const row = (x, label) => { const cur = isNow(x); return [{ t: label, bold: true, color: cur ? C.kum : C.ink }, fmtDate(x.start), fmtDate(x.end)].map((cell) => (cur && typeof cell === 'object' ? Object.assign(cell, { bg: C.tint }) : cur ? { t: cell, bg: C.tint } : cell)); };
+      table([{ h: t('mahadasha', { p: '' }).trim() || t('dashaTitle'), w: 2 }, { h: t('start'), w: 1.5 }, { h: t('end'), w: 1.5 }], dsh.periods.map((m) => row(m, PN(m.lord))));
+      const md = dsh.periods.find(isNow) || dsh.periods[0];
+      table([{ h: t('antardasha') + ' — ' + PN(md.lord), w: 2 }, { h: t('start'), w: 1.5 }, { h: t('end'), w: 1.5 }], md.antar.map((a) => row(a, `${PN(md.lord)}-${PN(a.lord)}`)));
+      const ad = md.antar.find(isNow);
+      if (ad) table([{ h: `${t('pratyantar')} — ${PN(md.lord)}-${PN(ad.lord)}`, w: 2 }, { h: t('start'), w: 1.5 }, { h: t('end'), w: 1.5 }],
+        ad.praty.map((x) => row(x, `${PN(md.lord)}-${PN(ad.lord)}-${PN(x.lord)}`)));
+    }
+    // --- note
+    heading(t('aboutDisclaimerTitle'));
+    para(t('aboutDisclaimer'));
+    flush(0);
+    // footers
+    const made = new Date();
+    pages.forEach((cv, i) => {
+      const gg = cv.getContext('2d'); gg.textBaseline = 'middle';
+      gg.fillStyle = '#ead9d4'; gg.fillRect(M, H - 70, W - 2 * M, 1);
+      gg.font = F(400, 19); gg.fillStyle = C.muted; gg.textAlign = 'left';
+      gg.fillText(`${t('appTitle')} · KP · Placidus · ${fmtDate(made)}`, M, H - 44);
+      gg.textAlign = 'right'; gg.fillText(t('pdfPage', { i: i + 1, n: pages.length }), W - M, H - 44); gg.textAlign = 'left';
+    });
+    return pages;
+  }
+
+  async function sharePdf(o, c, msgEl) {
+    const msg = msgEl || $('shareMsg');
+    msg.textContent = t('pdfMaking');
+    try {
+      const pages = await buildPdfPages(o, c);
+      const jpegs = pages.map((cv) => bytesFromDataUrl(cv.toDataURL('image/jpeg', 0.9)));
+      const pdf = pdfFromJpegs(jpegs, pages[0].width, pages[0].height);
+      const nm = (c.horary ? `prashna-${c.horary.no}` : (o.name || 'kundli')).replace(/[^\p{L}\p{M}\p{N}_-]+/gu, '-');
+      await shareFile(`${nm}-${stamp()}.pdf`, b64FromBytes(pdf), 'application/pdf');
+      msg.textContent = '';
+    } catch (e) {
+      if (e && e.needTap) offerTapToShare(msg, e.needTap);
+      else msg.textContent = t('shareFail', { e: (e && e.message) || e });
+    }
+  }
+  window.__kpBuildPdfPages = buildPdfPages; // used by tests only
+
   // ---- About / references ----
-  const APP_VERSION = '2.5';
+  const APP_VERSION = '2.6';
   const list = (arr) => `<ul>${arr.map((x) => `<li>${x}</li>`).join('')}</ul>`;
   function renderAbout() {
     const box = $('about');
@@ -836,6 +1131,7 @@
     window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
   }
 
+  enhanceDT(document);
   applyLang();
   applyCity();
   if (!$('f-date').value) setNow();

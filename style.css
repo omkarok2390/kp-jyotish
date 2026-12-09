@@ -201,11 +201,11 @@ tr.click { cursor: pointer; }
 .sub249 tr.click:hover td, tr.click:active td { background: var(--hl); }
 .small-btns { flex-wrap: wrap; margin-top: 10px; }
 .small-btns button { min-height: 36px; padding: 7px 12px; font-size: .9rem; }
-table.wrap .badge { white-space: normal; text-align: center; }
+
 table.pa td:first-child { width: auto; min-width: 5.5em; }
 table.pa td:first-child .badge { margin-top: 4px; }
-table.wrap th { white-space: normal; }
-table.wrap td { overflow-wrap: anywhere; }
+table.wrap th { white-space: nowrap; }
+
 .hchip { margin-right: 2px; }
 table.pa td:first-child .badge { white-space: nowrap; }
 table.pa td:first-child { min-width: 6.2em; }
@@ -224,3 +224,19 @@ table.pa td:first-child { min-width: 6.2em; }
 .sharebar button { width: 100%; }
 .sharebar .mini { margin: 0; text-align: center; }
 .sharebar .mini:empty { display: none; }
+
+/* ---- one-line rules: names, times, dates, badges and headers never break ---- */
+th { white-space: nowrap; }
+table.pa th { white-space: nowrap; }
+td:first-child { white-space: nowrap; }
+table.wrap td:first-child { white-space: nowrap; }
+.nw { white-space: nowrap; }
+.badge { white-space: nowrap; }
+td.r, th.r { text-align: right; }
+td .sub2 { display: block; margin-top: 2px; font-size: .78rem; font-weight: 400; color: var(--muted); white-space: nowrap; }
+table.fit td { vertical-align: middle; }
+details.md > summary > span { white-space: nowrap; }
+details.md > summary > span:last-child { font-size: .85rem; }
+table.pa th:first-child { white-space: nowrap; }
+td.mini { white-space: nowrap; }
+table.wrap td.mini { white-space: nowrap; }

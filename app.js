@@ -637,7 +637,7 @@
         <div class="scroll"><table><tbody>
         ${row(t('rpLagnaSign'), rp.lagna.sign)}${row(t('rpLagnaStar'), rp.lagna.star)}${row(t('rpLagnaSub'), rp.lagna.sub)}
         ${row(t('rpMoonSign'), rp.moon.sign)}${row(t('rpMoonStar'), rp.moon.star)}${row(t('rpMoonSub'), rp.moon.sub)}
-        ${row(t('rpDay') + (rp.sunrise ? ` <small>(${t('sunrise')} ${istTime(rp.sunrise)})</small>` : ''), rp.dayLord)}
+        ${row(t('rpDay') + (rp.sunrise ? ` <small class="nw">(${t('sunrise')} ${istTime(rp.sunrise)})</small>` : ''), rp.dayLord)}
         </tbody></table></div>
         <div class="chips">${uniq.map((p) => `<span class="chip">${PN(p)}</span>`).join('')}</div>`;
     });
@@ -666,8 +666,9 @@
     if (!KP.MATTERS[matter]) matter = 'marriage';
     const rows = keys.map((k) => {
       const m = KP.MATTERS[k], pr = KP.promise(c, m);
-      return `<tr class="click ${k === matter ? 'sel' : ''}" data-m="${k}"><td><b>${L().matters[k]}</b></td><td>${m.cusp}</td><td>${PN(pr.csl)}</td>
-        <td><span class="badge v-${pr.verdict}">${L().verdicts[pr.verdict]}</span></td></tr>`;
+      return `<tr class="click ${k === matter ? 'sel' : ''}" data-m="${k}"><td class="nw"><b>${L().matters[k]}</b>
+        <span class="sub2">${t('hCusp')} ${m.cusp} · ${t('hCsl')} ${PN(pr.csl)}</span></td>
+        <td class="nw r"><span class="badge v-${pr.verdict}">${L().verdicts[pr.verdict]}</span></td></tr>`;
     }).join('');
     const m = KP.MATTERS[matter], pr = KP.promise(c, m);
     const YEARS = 15, N = 10;
@@ -705,7 +706,7 @@
     }
     box.innerHTML = `<h2>${t('eventsTitle')}</h2>
       <p class="help">${t('eventsHelp')}</p>
-      <div class="scroll"><table class="wrap"><thead><tr><th>${t('hMatter')}</th><th>${t('hCusp')}</th><th>${t('hCsl')}</th><th>${t('hVerdict')}</th></tr></thead>
+      <div class="scroll"><table class="fit"><thead><tr><th>${t('hMatter')}</th><th class="r">${t('hVerdict')}</th></tr></thead>
       <tbody>${rows}</tbody></table></div>
       <div class="box">
         <h3>${L().matters[matter]} — <span class="badge v-${pr.verdict}">${L().verdicts[pr.verdict]}</span></h3>
@@ -809,11 +810,11 @@
       const evDate = new Date(Date.UTC(y, mo - 1, d, 12) - o.tz * 3600000);
       const r = KP.rectifyByEvent(o, $('reMatter').value, evDate, Number($('reWin').value), 1);
       const local = (dt) => new Date(dt.getTime() + o.tz * 3600000).toISOString().slice(11, 16);
-      $('rectEvOut').innerHTML = `<div class="scroll"><table class="wrap"><thead><tr><th>${t('hTime')}</th><th>${t('hOffset')}</th><th>${t('hVerdict')}</th><th>${t('hDashaThen')}</th><th>${t('hMatch')}</th></tr></thead><tbody>
-        ${r.ranges.map((x) => `<tr><td>${x.score === r.best ? '<span class="star">★</span> ' : ''}${local(x.start)}${x.end > x.start ? '–' + local(x.end) : ''}</td>
-          <td>${x.offsetMin > 0 ? '+' : ''}${x.offsetMin.toFixed(0)}</td>
-          <td><span class="badge v-${x.verdict}">${L().verdicts[x.verdict]}</span></td>
-          <td>${x.lordsRun.map((l) => (l ? PS(l) : '?')).join('-')}</td><td>${x.match}/3</td></tr>`).join('')}
+      $('rectEvOut').innerHTML = `<div class="scroll"><table class="fit"><thead><tr><th>${t('hTime')}</th><th>${t('hVerdict')}</th><th class="r">${t('hDashaThen')}</th></tr></thead><tbody>
+        ${r.ranges.map((x) => `<tr><td class="nw">${x.score === r.best ? '<span class="star">★</span> ' : ''}${local(x.start)}${x.end > x.start ? '–' + local(x.end) : ''}
+            <span class="sub2">${t('hOffset')}: ${x.offsetMin > 0 ? '+' : ''}${x.offsetMin.toFixed(0)}</span></td>
+          <td class="nw"><span class="badge v-${x.verdict}">${L().verdicts[x.verdict]}</span></td>
+          <td class="nw r">${x.lordsRun.map((l) => (l ? PS(l) : '?')).join('-')}<span class="sub2">${t('hMatch')} ${x.match}/3</span></td></tr>`).join('')}
       </tbody></table></div>`;
     });
     $('btnRect').addEventListener('click', () => {
@@ -821,11 +822,11 @@
       const rp = KP.rulingPlanets(Object.assign(no, { lat: o.lat, lon: o.lon, node: o.node, ayan: o.ayan }));
       const r = KP.rectify(o, rp, Number($('rWin').value), 10);
       const local = (d) => new Date(d.getTime() + o.tz * 3600000).toISOString().slice(11, 19);
-      const rows = r.ranges.slice(0, 8).map((x) => `<tr><td>${x.full ? '<span class="star">★</span> ' : ''}${local(x.start)}${x.end > x.start ? '–' + local(x.end) : ''}</td>
-        <td>${x.offsetMin > 0 ? '+' : ''}${x.offsetMin.toFixed(1)}</td>
-        <td>${PS(x.asc.signLord)} / ${PS(x.asc.starLord)} / <b>${PS(x.asc.subLord)}</b></td></tr>`).join('');
+      const rows = r.ranges.slice(0, 8).map((x) => `<tr><td class="nw">${x.full ? '<span class="star">★</span> ' : ''}${local(x.start)}${x.end > x.start ? '–' + local(x.end) : ''}
+          <span class="sub2">${t('hOffset')}: ${x.offsetMin > 0 ? '+' : ''}${x.offsetMin.toFixed(1)}</span></td>
+        <td class="nw r">${PS(x.asc.signLord)} / ${PS(x.asc.starLord)} / <b>${PS(x.asc.subLord)}</b></td></tr>`).join('');
       $('rectOut').innerHTML = `<p style="margin-top:10px"><b>${t('rectifyRp')}:</b> ${pl(r.rp)}</p>
-        ${rows ? `<div class="scroll"><table class="wrap"><thead><tr><th>${t('hTime')}</th><th>${t('hOffset')}</th><th>${t('hAscLords')}</th></tr></thead><tbody>${rows}</tbody></table></div>`
+        ${rows ? `<div class="scroll"><table class="fit"><thead><tr><th>${t('hTime')}</th><th class="r">${t('hAscLords')}</th></tr></thead><tbody>${rows}</tbody></table></div>`
           : `<p class="help">${t('rectifyNone')}</p>`}`;
     });
   }
@@ -1129,7 +1130,7 @@
   window.__kpBuildPdfPages = buildPdfPages; // used by tests only
 
   // ---- About / references ----
-  const APP_VERSION = '2.7';
+  const APP_VERSION = '2.8';
   const list = (arr) => `<ul>${arr.map((x) => `<li>${x}</li>`).join('')}</ul>`;
   function renderAbout() {
     const box = $('about');

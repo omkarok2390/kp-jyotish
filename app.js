@@ -156,6 +156,9 @@
       if (m === 'horary') { setNow(); $('f-num').value = ''; }
       else if (prev) { /* birth after horary first time: keep place */ }
     }
+    // show only this mode's own result (or nothing until it is computed)
+    if (results[m]) compute(results[m].o, { noScroll: true });
+    else { current = null; $('result').hidden = true; }
     if (m === 'horary' && !$('f-num').value) $('f-num').focus();
   }
   document.querySelectorAll('.seg button[data-mode]').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
@@ -307,9 +310,20 @@
 
   // ---- render ----
   let current = null;
+  const results = { birth: null, horary: null }; // last result of each mode
+  // birth-only tabs: hidden for a prashna chart
+  const BIRTH_ONLY_TABS = ['transit', 'rectify'];
+  function showTabsFor(horary) {
+    let active = document.querySelector('.tabs button.on');
+    document.querySelectorAll('.tabs button').forEach((b) => { b.hidden = horary && BIRTH_ONLY_TABS.includes(b.dataset.tab); });
+    if (!active || active.hidden) active = document.querySelector('.tabs button[data-tab=chart]');
+    document.querySelectorAll('.tabs button').forEach((x) => x.classList.toggle('on', x === active));
+    document.querySelectorAll('.tab').forEach((tb) => { tb.hidden = tb.id !== 'tab-' + active.dataset.tab; });
+  }
   function compute(o, opts) {
     const c = KP.chart(o);
     current = { o, c };
+    results[c.horary ? 'horary' : 'birth'] = { o };
     const Mo = c.planets.Mo, Lg = c.cusps[1];
     const when = `${p2(o.day)}/${p2(o.month)}/${o.year}, ${p2(o.hour)}:${p2(o.minute)} — ${vaarText(c)}`;
     if (c.horary) {
@@ -348,7 +362,10 @@
     $('btnShare').addEventListener('click', () => sharePdf(o, c));
     schedulePdf(o, c);
     renderChart(c); renderGrah(c); renderBhav(c); renderKarak(c); renderDasha(c); renderRuling(o);
-    renderEvents(c, o); renderTransit(c); renderRectify(o, c);
+    renderEvents(c, o);
+    if (!c.horary) { renderTransit(c); renderRectify(o, c); }
+    else { $('tab-transit').innerHTML = ''; $('tab-rectify').innerHTML = ''; }
+    showTabsFor(!!c.horary);
     $('result').hidden = false;
     if (!(opts && opts.noScroll)) $('summary').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
@@ -1044,6 +1061,22 @@
       Object.keys(KP.MATTERS).map((k) => { const m = KP.MATTERS[k], pr = KP.promise(c, m);
         const col = { yes: C.good, obstacles: C.warn, weak: C.warn, no: C.kum }[pr.verdict];
         return [{ t: L().matters[k], bold: true }, String(m.cusp), PS(pr.csl), hs(pr.fav), { t: L().verdicts[pr.verdict], color: col, bold: true }]; }));
+    // --- prashna only: answer check with the ruling planets at judgment time
+    if (c.horary) {
+      const rp = KP.rulingPlanets(Object.assign({}, o, { horary: null }));
+      heading(t('horaryCheckTitle'));
+      para(t('horaryCheckHelp').replace(/<[^>]+>/g, ''));
+      let rpAll = [];
+      const rows = Object.keys(KP.MATTERS).map((k) => {
+        const m = KP.MATTERS[k], pr = KP.promise(c, m), hc = KP.horaryCheck(c, m, rp);
+        rpAll = hc.rp;
+        const ans = pr.verdict === 'no' ? 'no' : hc.common.length ? 'yes' : 'maybe';
+        const col = { yes: C.good, maybe: C.warn, no: C.kum }[ans];
+        return [{ t: L().matters[k], bold: true }, pl(hc.common), { t: L().answers[ans], color: col, bold: true }];
+      });
+      para(`${t('rpAtJudg')}: ${pl(rpAll)}`);
+      table([{ h: t('hMatter'), w: 2.6 }, { h: t('commonPlanets'), w: 3 }, { h: t('answer'), w: 1.6 }], rows);
+    }
     // --- dasha
     if (c.dasha) {
       const now = new Date(), isNow = (x) => x.start <= now && now < x.end;
@@ -1130,7 +1163,7 @@
   window.__kpBuildPdfPages = buildPdfPages; // used by tests only
 
   // ---- About / references ----
-  const APP_VERSION = '2.8';
+  const APP_VERSION = '2.9';
   const list = (arr) => `<ul>${arr.map((x) => `<li>${x}</li>`).join('')}</ul>`;
   function renderAbout() {
     const box = $('about');

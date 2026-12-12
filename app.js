@@ -1163,7 +1163,7 @@
   window.__kpBuildPdfPages = buildPdfPages; // used by tests only
 
   // ---- About / references ----
-  const APP_VERSION = '3.0';
+  const APP_VERSION = '3.1';
   const list = (arr) => `<ul>${arr.map((x) => `<li>${x}</li>`).join('')}</ul>`;
   function renderAbout() {
     const box = $('about');
@@ -1222,7 +1222,21 @@
   // offline support for the web/iPhone version (the Android app has its files built in)
   const isNative = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
   if (!isNative && 'serviceWorker' in navigator && location.protocol !== 'file:') {
-    window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').then((reg) => {
+        // iPhone home-screen apps often resume without reloading: check for a new version then too
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
+      }).catch(() => {});
+    });
+    // A new version took over: reload to show it, but never while a chart is on screen
+    // (then reload the next time the app is opened from the background).
+    const hadController = !!navigator.serviceWorker.controller;
+    let pendingReload = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController) return; // first install, files are already current
+      if ($('result').hidden) location.reload(); else pendingReload = true;
+    });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && pendingReload) location.reload(); });
   }
 
   enhanceDT(document);

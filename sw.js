@@ -3,7 +3,7 @@
  * cache with no internet, and quietly refreshes the cache when online.
  * Bump VERSION on every release so phones pick up the new files.
  * Install and refresh bypass the HTTP cache, so a new version never caches old files. */
-const VERSION = 'kp-v3.3';
+const VERSION = 'kp-v3.4';
 const FILES = [
   './', './index.html', './style.css', './app.js', './kp-engine.js', './i18n.js', './cities.js',
   './astronomy.browser.min.js', './privacy.html', './manifest.webmanifest',

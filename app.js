@@ -42,10 +42,10 @@
   const atTz = (d, tz) => new Date(d.getTime() + tz * 3600000);
   const hm = (d, tz) => {
     const l = atTz(d, tz), h = l.getUTCHours(), hhmm = num(`${p2(h % 12 || 12)}:${p2(l.getUTCMinutes())}`);
-    if (!DAYPARTS[lang]) return `${hhmm} ${h < 12 ? 'AM' : 'PM'}`;
+    if (!DAYPARTS[lang]) return `${hhmm}\u00a0${h < 12 ? 'AM' : 'PM'}`;
     let word = DAYPARTS[lang][0][1];
     for (const [from, w] of DAYPARTS[lang]) if (h >= from) word = w;
-    return `${word} ${hhmm}`;
+    return `${word}\u00a0${hhmm}`; // no line break inside one time
   };
   const dmy = (d, tz) => { const l = atTz(d, tz); return num(`${p2(l.getUTCDate())}-${p2(l.getUTCMonth() + 1)}-${l.getUTCFullYear()}`); };
   const winText = (w, tz) => `${hm(w.start, tz)} – ${hm(w.end, tz)}`;
@@ -549,11 +549,11 @@
     const rows = c.bodies.map((p) => {
       const x = c.planets[p];
       const r = x.retro && p !== 'Ra' && p !== 'Ke' ? ` <span class="retro">${retroMark()}</span>` : '';
-      return `<tr><td><b>${PN(p)}</b>${r}</td><td>${SIGN(x.sign)}</td><td>${dms(x.signDeg)}</td>
+      return `<tr><td><b>${PN(p)}</b>${r}</td><td>${SIGN(x.sign)}<span class="sub2 deg">${dms(x.signDeg)}</span></td>
         <td>${NAK(x.nak)}-${x.pada}</td>${lordCells(x)}<td>${x.house}</td></tr>`;
     }).join('') + (() => {
       const f = c.fortuna;
-      return `<tr><td><b>⊕ ${t('fortuna')}</b></td><td>${SIGN(f.sign)}</td><td>${dms(f.signDeg)}</td>
+      return `<tr><td><b>⊕ ${t('fortuna')}</b></td><td>${SIGN(f.sign)}<span class="sub2 deg">${dms(f.signDeg)}</span></td>
         <td>${NAK(f.nak)}-${f.pada}</td>${lordCells(f)}<td>${f.house}</td></tr>`;
     })();
     const aspRows = c.aspects.map((a) => {
@@ -562,7 +562,7 @@
     }).join('');
     $('tab-grah').innerHTML = `<h2>${t('grahTitle')}</h2>
       <p class="help">${t('grahHelp')}</p>
-      <div class="scroll"><table><thead><tr><th>${t('hPlanet')}</th><th>${t('hSign')}</th><th>${t('hDeg')}</th><th>${t('hNak')}</th>${lordHead()}<th>${t('hHouse')}</th></tr></thead>
+      <div class="scroll"><table class="dense"><thead><tr><th>${t('hPlanet')}</th><th>${t('hSign')} / ${t('hDeg')}</th><th>${t('hNak')}</th>${lordHead()}<th>${t('hHouse')}</th></tr></thead>
       <tbody>${rows}</tbody></table></div>
       <h3>${t('aspectsTitle')}</h3>
       <p class="help">${t('aspectsHelp')}</p>
@@ -573,11 +573,11 @@
     let rows = '';
     for (let h = 1; h <= 12; h++) {
       const x = c.cusps[h];
-      rows += `<tr><td><b>${h}</b></td><td>${SIGN(x.sign)}</td><td>${dms(x.signDeg)}</td><td>${NAK(x.nak)}</td>${lordCells(x)}</tr>`;
+      rows += `<tr><td><b>${h}</b></td><td>${SIGN(x.sign)}<span class="sub2 deg">${dms(x.signDeg)}</span></td><td>${NAK(x.nak)}</td>${lordCells(x)}</tr>`;
     }
     $('tab-bhav').innerHTML = `<h2>${t('bhavTitle')}</h2>
       <p class="help">${t('bhavHelp')}</p>
-      <div class="scroll"><table><thead><tr><th>${t('hHouse')}</th><th>${t('hSign')}</th><th>${t('hDeg')}</th><th>${t('hNak')}</th>${lordHead()}</tr></thead>
+      <div class="scroll"><table class="dense"><thead><tr><th>${t('hHouse')}</th><th>${t('hSign')} / ${t('hDeg')}</th><th>${t('hNak')}</th>${lordHead()}</tr></thead>
       <tbody>${rows}</tbody></table></div>`;
   }
 
@@ -772,11 +772,11 @@
         const loc = new Date(d.date.getTime() + tz * 3600000);
         const mid = new Date(Date.UTC(loc.getUTCFullYear(), loc.getUTCMonth(), loc.getUTCDate()) - tz * 3600000);
         const lt = KP.lagnaTimes(c, [per.md, per.ad, per.pd], mid, 24, 50, true);
-        return lt.best ? winText(lt.best, tz) : '—';
+        return lt.best ? `${hm(lt.best.start, tz)}<span class="sub2">– ${hm(lt.best.end, tz)}</span>` : '—';
       };
       $('daysOut').innerHTML = `<p class="mini">${t('daysFor', { p: `${PN(per.md)}-${PN(per.ad)}-${PN(per.pd)}` })}</p>` + (days.length
-        ? `<div class="scroll"><table><tbody>${days.map((d) => `<tr><td><b>${fmtDate(d.date)}</b></td><td>${WD(new Date(d.date.getTime() + c.opts.tz * 3600000).getUTCDay())}</td>
-            <td><span class="badge v-${d.score >= 4 ? 'yes' : 'weak'}">${t('scoreOf', { n: d.score })}</span></td><td><b>${dayTime(d)}</b></td><td class="mini">☉ ${PS(d.sun.starLord)} · ☽ ${PS(d.moon.starLord)}/${PS(d.moon.subLord)}</td></tr>`).join('')}</tbody></table></div>`
+        ? `<div class="scroll"><table><tbody>${days.map((d) => `<tr><td><b>${fmtDate(d.date)}</b><span class="sub2">${WD(new Date(d.date.getTime() + c.opts.tz * 3600000).getUTCDay())}</span></td>
+            <td><b>${dayTime(d)}</b></td><td><span class="badge v-${d.score >= 4 ? 'yes' : 'weak'}">${t('scoreOf', { n: d.score })}</span><span class="sub2">☉ ${PS(d.sun.starLord)} · ☽ ${PS(d.moon.starLord)}/${PS(d.moon.subLord)}</span></td></tr>`).join('')}</tbody></table></div>`
         : `<p class="help">${t('noDays')}</p>`);
     };
     box.querySelectorAll('tr[data-pi]').forEach((tr) => tr.addEventListener('click', () => showDays(Number(tr.dataset.pi))));
@@ -820,7 +820,7 @@
       </div>
       <div class="btns"><button type="button" class="primary" id="btnTrShow">${t('btnShow')}</button><button type="button" id="btnTrNow">${t('btnNowShort')}</button></div>
       <p class="mini">${t('asOf', { t: `${fmtDate(now)} ${loc.toISOString().slice(11, 19)}` })}</p>
-      <div class="scroll"><table><thead><tr><th>${t('hPlanet')}</th><th>${t('hSign')}</th><th>${t('hDeg')}</th><th>${t('hStarLord')}</th><th>${t('hSub')}</th><th>${t('natalHouse')}</th></tr></thead>
+      <div class="scroll"><table class="dense"><thead><tr><th>${t('hPlanet')}</th><th>${t('hSign')} / ${t('hDeg')}</th><th>${t('hStarLord')}</th><th>${t('hSub')}</th><th>${t('natalHouse')}</th></tr></thead>
       <tbody>${rows}</tbody></table></div>`;
     enhanceDT(box);
     $('btnTrNow').addEventListener('click', () => renderTransit(c));
@@ -1211,7 +1211,7 @@
   window.__kpBuildPdfPages = buildPdfPages; // used by tests only
 
   // ---- About / references ----
-  const APP_VERSION = '3.3';
+  const APP_VERSION = '3.4';
   const list = (arr) => `<ul>${arr.map((x) => `<li>${x}</li>`).join('')}</ul>`;
   function renderAbout() {
     const box = $('about');

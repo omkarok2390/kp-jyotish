@@ -234,9 +234,34 @@ table.wrap td:first-child { white-space: nowrap; }
 .badge { white-space: nowrap; }
 td.r, th.r { text-align: right; }
 td .sub2 { display: block; margin-top: 2px; font-size: .78rem; font-weight: 400; color: var(--muted); white-space: nowrap; }
+td .sub2.deg { color: inherit; font-size: .9em; }
 table.fit td { vertical-align: middle; }
 details.md > summary > span { white-space: nowrap; }
 details.md > summary > span:last-child { font-size: .85rem; }
 table.pa th:first-child { white-space: nowrap; }
 td.mini { white-space: nowrap; }
 table.wrap td.mini { white-space: nowrap; }
+
+/* ---- phones: every column fits on screen, nothing hidden sideways ----
+ * Headers and long names may take two lines; numbers, degrees, times and
+ * badges still stay on one line. */
+@media (max-width: 600px) {
+  table { font-size: .8rem; }
+  th, td { padding: 6px 3px; }
+  th, table.pa th, table.wrap th, table.pa th:first-child { white-space: normal; font-size: .72rem; line-height: 1.2; }
+  td, td:first-child, td.mini, table.wrap td.mini, table.wrap td:first-child, table.fit td:first-child { white-space: normal; }
+  table.pa td:first-child, table.pa td:first-child { min-width: 4.6em; }
+  td .sub2 { white-space: normal; }
+  /* long answer / verdict badges in text may take two lines */
+  p .badge, h3 .badge { white-space: normal; height: auto; line-height: 1.3; border-radius: 12px; }
+}
+/* the 8-column planet and cusp tables on the narrowest phones */
+@media (max-width: 440px) {
+  table.dense { font-size: .74rem; }
+  table.dense th, table.dense td { padding: 5px 2px; }
+  table.dense th { font-size: .68rem; }
+}
+@media (max-width: 380px) {
+  table.dense { font-size: .69rem; }
+  table.dense th { font-size: .64rem; }
+}

@@ -376,15 +376,15 @@
   }
 
   function trueNode(time) {
-    // Osculating node approximation: mean node + main periodic terms (Meeus)
-    const T = time.tt / 36525;
-    const D = norm(297.8501921 + 445267.1114034 * T);
-    const M = norm(357.5291092 + 35999.0502909 * T);
-    const Mp = norm(134.9633964 + 477198.8675055 * T);
-    const F = norm(93.2720950 + 483202.0175233 * T);
-    const corr = -1.4979 * sind(2 * (D - F)) - 0.1500 * sind(M) - 0.1226 * sind(2 * D)
-      + 0.1176 * sind(2 * F) - 0.0801 * sind(2 * (Mp - F));
-    return norm(meanNode(time) + corr + nutationAndObliquity(time).dpsi);
+    // Osculating (true) node, as in Swiss Ephemeris: the line where the Moon's
+    // instantaneous orbit plane (r x v) cuts the true ecliptic of date.
+    // Already apparent (true equinox of date), so no nutation is added.
+    const dt = 1 / 1440; // one minute, in days
+    const ecl = (t) => A.Ecliptic(A.GeoMoon(t)).vec;
+    const r = ecl(time), r1 = ecl(time.AddDays(dt)), r0 = ecl(time.AddDays(-dt));
+    const v = { x: r1.x - r0.x, y: r1.y - r0.y, z: r1.z - r0.z };
+    const hx = r.y * v.z - r.z * v.y, hy = r.z * v.x - r.x * v.z;
+    return norm(atan2d(hx, -hy));
   }
 
   function weekdayLocal(date, tz) {

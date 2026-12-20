@@ -32,6 +32,23 @@
     return `${d}°${String(m).padStart(2, '0')}′${String(s).padStart(2, '0')}″`;
   };
   const fmtDate = (d) => d.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Asia/Kolkata' });
+  // Event times as in the Panchang app: 12-hour clock with सकाळी / दुपारी /
+  // रात्री (सुबह / दोपहर / रात in Hindi) and Devanagari digits; AM / PM in English
+  const DAYPARTS = {
+    mr: [[0, 'रात्री'], [3, 'पहाटे'], [6, 'सकाळी'], [12, 'दुपारी'], [16, 'सायंकाळी'], [20, 'रात्री']],
+    hi: [[0, 'रात'], [3, 'तड़के'], [6, 'सुबह'], [12, 'दोपहर'], [16, 'शाम'], [20, 'रात']],
+  };
+  const num = (x) => (DAYPARTS[lang] ? String(x).replace(/[0-9]/g, (ch) => '०१२३४५६७८९'[ch]) : String(x));
+  const atTz = (d, tz) => new Date(d.getTime() + tz * 3600000);
+  const hm = (d, tz) => {
+    const l = atTz(d, tz), h = l.getUTCHours(), hhmm = num(`${p2(h % 12 || 12)}:${p2(l.getUTCMinutes())}`);
+    if (!DAYPARTS[lang]) return `${hhmm} ${h < 12 ? 'AM' : 'PM'}`;
+    let word = DAYPARTS[lang][0][1];
+    for (const [from, w] of DAYPARTS[lang]) if (h >= from) word = w;
+    return `${word} ${hhmm}`;
+  };
+  const dmy = (d, tz) => { const l = atTz(d, tz); return num(`${p2(l.getUTCDate())}-${p2(l.getUTCMonth() + 1)}-${l.getUTCFullYear()}`); };
+  const winText = (w, tz) => `${hm(w.start, tz)} – ${hm(w.end, tz)}`;
   const istTime = (d) => d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' });
   // civil weekday, plus the Vedic vaar when the time is before sunrise
   const vaarText = (c) => (c.vaar.weekday === c.weekday ? WD(c.weekday)
@@ -720,6 +737,16 @@
         <p class="mini">${t('eventSigs')}: ${pl(hc.sigs)}</p>
         <p><b>${t('commonPlanets')}:</b> ${pl(hc.common)}</p>
         <p><b>${t('answer')}:</b> <span class="badge v-${ans === 'yes' ? 'yes' : ans === 'no' ? 'no' : 'weak'}">${L().answers[ans]}</span></p></div>`;
+      if (ans !== 'no') {
+        const tz = c.opts.tz, lt = KP.lagnaTimes(c, hc.common.length ? hc.common : hc.sigs, c.date, 48, 8);
+        horHtml += `<div class="box"><h3>${t('timeTitle')}</h3><p class="help">${t('timeHelp')}</p>
+          <p class="mini">${t('fruitful')}: ${pl(lt.set)}</p>
+          ${lt.best ? `<p><b>${t('bestTime')}:</b> <span class="badge v-yes">${dmy(lt.best.start, tz)} ${WD(new Date(lt.best.start.getTime() + tz * 3600000).getUTCDay())}, ${winText(lt.best, tz)}</span></p>
+          <div class="scroll"><table><thead><tr><th>${t('hTime')}</th><th>${t('hLagnaLords')}</th><th></th></tr></thead><tbody>
+          ${lt.windows.map((w) => `<tr${w === lt.best ? ' class="sel"' : ''}><td><b>${dmy(w.start, tz)}</b><br>${winText(w, tz)}</td><td>${PS(w.sign)}-${PS(w.star)}-${PS(w.sub)}</td><td><span class="badge v-${w.score === 3 ? 'yes' : 'weak'}">${w.score}/3</span></td></tr>`).join('')}
+          </tbody></table></div>` : `<p class="help">${t('noTimes')}</p>`}
+          <p class="mini">${t('timeLong')}</p></div>`;
+      }
     }
     box.innerHTML = `<h2>${t('eventsTitle')}</h2>
       <p class="help">${t('eventsHelp')}</p>
@@ -740,9 +767,16 @@
       if (!per || !$('daysOut')) return;
       box.querySelectorAll('tr[data-pi]').forEach((tr) => tr.classList.toggle('sel', Number(tr.dataset.pi) === i));
       const days = KP.eventDays(c, per, 400, 8);
+      const tz = c.opts.tz;
+      const dayTime = (d) => { // best lagna window on that local day for the period's lords
+        const loc = new Date(d.date.getTime() + tz * 3600000);
+        const mid = new Date(Date.UTC(loc.getUTCFullYear(), loc.getUTCMonth(), loc.getUTCDate()) - tz * 3600000);
+        const lt = KP.lagnaTimes(c, [per.md, per.ad, per.pd], mid, 24, 50, true);
+        return lt.best ? winText(lt.best, tz) : '—';
+      };
       $('daysOut').innerHTML = `<p class="mini">${t('daysFor', { p: `${PN(per.md)}-${PN(per.ad)}-${PN(per.pd)}` })}</p>` + (days.length
         ? `<div class="scroll"><table><tbody>${days.map((d) => `<tr><td><b>${fmtDate(d.date)}</b></td><td>${WD(new Date(d.date.getTime() + c.opts.tz * 3600000).getUTCDay())}</td>
-            <td><span class="badge v-${d.score >= 4 ? 'yes' : 'weak'}">${t('scoreOf', { n: d.score })}</span></td><td class="mini">☉ ${PS(d.sun.starLord)} · ☽ ${PS(d.moon.starLord)}/${PS(d.moon.subLord)}</td></tr>`).join('')}</tbody></table></div>`
+            <td><span class="badge v-${d.score >= 4 ? 'yes' : 'weak'}">${t('scoreOf', { n: d.score })}</span></td><td><b>${dayTime(d)}</b></td><td class="mini">☉ ${PS(d.sun.starLord)} · ☽ ${PS(d.moon.starLord)}/${PS(d.moon.subLord)}</td></tr>`).join('')}</tbody></table></div>`
         : `<p class="help">${t('noDays')}</p>`);
     };
     box.querySelectorAll('tr[data-pi]').forEach((tr) => tr.addEventListener('click', () => showDays(Number(tr.dataset.pi))));
@@ -1076,6 +1110,20 @@
       });
       para(`${t('rpAtJudg')}: ${pl(rpAll)}`);
       table([{ h: t('hMatter'), w: 2.6 }, { h: t('commonPlanets'), w: 3 }, { h: t('answer'), w: 1.6 }], rows);
+      // hour of the event for the matter chosen on the events tab
+      const mk = KP.MATTERS[matter] ? matter : 'marriage', m = KP.MATTERS[mk];
+      const hc = KP.horaryCheck(c, m, rp);
+      if (KP.promise(c, m).verdict !== 'no') {
+        const tz = c.opts.tz, lt = KP.lagnaTimes(c, hc.common.length ? hc.common : hc.sigs, c.date, 48, 8);
+        heading(`${t('timeTitle')} — ${L().matters[mk]}`);
+        para(t('timeHelp'));
+        para(`${t('fruitful')}: ${pl(lt.set)}`);
+        if (lt.best) {
+          para(`${t('bestTime')}: ${dmy(lt.best.start, tz)} ${WD(new Date(lt.best.start.getTime() + tz * 3600000).getUTCDay())}, ${winText(lt.best, tz)}`);
+          table([{ h: t('hTime'), w: 2.6 }, { h: t('hLagnaLords'), w: 3 }, { h: '', w: 1 }],
+            lt.windows.map((w) => [{ t: `${dmy(w.start, tz)}, ${winText(w, tz)}`, bold: true, color: w === lt.best ? C.good : C.ink }, `${PS(w.sign)}-${PS(w.star)}-${PS(w.sub)}`, `${w.score}/3`]));
+        } else para(t('noTimes'));
+      }
     }
     // --- dasha
     if (c.dasha) {
@@ -1112,7 +1160,7 @@
   // background as soon as a chart is shown; the share button then shares the
   // ready file straight away.
   let pdfReady = null, pdfBuilding = null, pdfTimer = null;
-  const pdfKey = (o) => JSON.stringify([o, lang, ls.get('kp-chart-style', 'north')]);
+  const pdfKey = (o) => JSON.stringify([o, lang, ls.get('kp-chart-style', 'north'), matter]);
   async function makePdf(o, c) {
     const key = pdfKey(o);
     if (pdfReady && pdfReady.key === key) return pdfReady;
@@ -1163,7 +1211,7 @@
   window.__kpBuildPdfPages = buildPdfPages; // used by tests only
 
   // ---- About / references ----
-  const APP_VERSION = '3.2';
+  const APP_VERSION = '3.3';
   const list = (arr) => `<ul>${arr.map((x) => `<li>${x}</li>`).join('')}</ul>`;
   function renderAbout() {
     const box = $('about');

@@ -474,6 +474,7 @@
     wealth: { cusp: 11, fav: [2, 6, 11], neg: [5, 8, 12] },
     disease: { cusp: 6, fav: [6, 8, 12], neg: [1, 5, 11] },
     recovery: { cusp: 1, fav: [1, 5, 11], neg: [6, 8, 12] },
+    wish: { cusp: 11, fav: [1, 6, 11], neg: [5, 8, 12] },
     litigation: { cusp: 6, fav: [1, 6, 11], neg: [5, 7, 12] },
     divorce: { cusp: 7, fav: [1, 6, 10, 12], neg: [2, 7, 11] },
   };
@@ -590,6 +591,43 @@
       .slice(0, limit || 8).sort((x, y) => x.date - y.date);
   }
 
+  // ---- Event hour: the Ascendant (lagna) transiting the fruitful planets ------
+  // Sidereal Ascendant at a place and moment.
+  function ascAt(date, lat, lon, ayanMode) {
+    const time = A.MakeTime(date);
+    const { dpsi, tobl } = nutationAndObliquity(time);
+    const ramc = norm(A.SiderealTime(time) * 15 + lon);
+    return norm(ascFromRamc(ramc, tobl, lat) - ayanamsa(time.tt + 2451545.0, ayanMode) - dpsi);
+  }
+  // KP timing of the hour: the event happens while the rising sign/star/sub
+  // belong to the fruitful planets. Scans minute by minute from `from` for
+  // `hours` (a window already running at `from` is skipped: the event comes
+  // with the NEXT entry), and returns windows where the lagna's star lord AND sub lord are
+  // in the set (score 3 = sign lord too). Nodes count through their sign lord.
+  function lagnaTimes(c, planets, from, hours, limit, keepRunning) {
+    const set = new Set(planets);
+    for (const n of ['Ra', 'Ke']) if (c.planets[n] && set.has(c.planets[n].signLord)) set.add(n);
+    const { lat, lon, ayan } = c.opts;
+    const out = [];
+    let cur = null, skip = undefined;
+    const steps = Math.round(hours * 60);
+    for (let i = 0; i <= steps; i++) {
+      const d = new Date(from.getTime() + i * 60000);
+      const l = lords(ascAt(d, lat, lon, ayan));
+      const ok = set.has(l.starLord) && set.has(l.subLord);
+      const key = ok ? l.signLord + l.starLord + l.subLord : null;
+      if (i === 0 && !keepRunning) skip = key;
+      if (skip !== undefined) { if (key === skip) continue; skip = undefined; }
+      if (cur && key !== cur.key) { cur.end = d; out.push(cur); cur = null; }
+      if (ok && !cur) cur = { key, start: d, end: d, sign: l.signLord, star: l.starLord, sub: l.subLord,
+        score: 2 + (set.has(l.signLord) ? 1 : 0) };
+    }
+    if (cur) { cur.end = new Date(from.getTime() + steps * 60000); out.push(cur); }
+    out.forEach((w) => { delete w.key; });
+    const best = out.find((w) => w.score === 3) || out[0] || null;
+    return { set: Array.from(set), windows: out.slice(0, limit || 8), best };
+  }
+
   // ---- Horary: ruling planets that are also significators of the matter -----
   function horaryCheck(c, m, rp) {
     const rpSet = new Set([rp.lagna.sign, rp.lagna.star, rp.lagna.sub, rp.moon.sign, rp.moon.star, rp.moon.sub, rp.dayLord]);
@@ -695,7 +733,7 @@
     PLANETS, OUTER, DASHA_ORDER, DASHA_YEARS, SIGN_LORDS, NAK_SPAN, MATTERS,
     ayanamsa, lords, chart, rulingPlanets, placidusCusps, placidusFromRamc, ramcForAsc,
     horarySegments, nutationAndObliquity, norm, subPeriods, housesSignified, promise,
-    eventSignificators, planetForMatter, timing, rectify, eventDays, horaryCheck, chartAtDate,
+    eventSignificators, planetForMatter, timing, rectify, eventDays, lagnaTimes, ascAt, horaryCheck, chartAtDate,
     rectifyByEvent, sunMoonSidereal,
   };
 });
